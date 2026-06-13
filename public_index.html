@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ViralEngine</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#1e1e24">
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background-color: #121214; color: #e1e1e6; padding-bottom: 70px; }
+    header { background-color: #1e1e24; padding: 15px; border-bottom: 1px solid #29292e; text-align: center; font-weight: bold; font-size: 1.2rem; color: #04d361; position: sticky; top: 0; z-index: 100; }
+    
+    .container { padding: 15px; max-width: 600px; margin: 0 auto; }
+    .page { display: none; }
+    .page.active { display: block; }
+    
+    .card { background-color: #1e1e24; border-radius: 8px; padding: 15px; margin-bottom: 15px; border: 1px solid #29292e; }
+    .btn { display: block; width: 100%; background-color: #04d361; color: #121214; text-align: center; padding: 12px; border-radius: 6px; font-weight: bold; border: none; cursor: pointer; margin-top: 10px; text-decoration: none; }
+    .btn-secondary { background-color: #29292e; color: #e1e1e6; border: 1px solid #323238; }
+    
+    input, textarea, select { width: 100%; background-color: #121214; border: 1px solid #29292e; padding: 12px; border-radius: 6px; color: #e1e1e6; margin-top: 8px; font-size: 1rem; }
+    
+    /* Navigation Bar */
+    nav { position: fixed; bottom: 0; left: 0; right: 0; background-color: #1e1e24; border-top: 1px solid #29292e; display: table; width: 100%; table-layout: fixed; height: 60px; z-index: 100; }
+    .nav-item { display: table-cell; text-align: center; vertical-align: middle; color: #a8a8b3; text-decoration: none; font-size: 0.8rem; cursor: pointer; }
+    .nav-item.active { color: #04d361; font-weight: bold; }
+    
+    /* Post Card Styles */
+    .post-header { display: flex; justify-content: space-between; margin-bottom: 10px; color: #a8a8b3; font-size: 0.85rem; }
+    .post-title { font-size: 1.1rem; font-weight: bold; margin-bottom: 8px; }
+    .post-media { width: 100%; border-radius: 6px; margin-top: 10px; background-color: #000; max-height: 400px; object-fit: contain; }
+    .post-actions { display: flex; justify-content: space-between; margin-top: 12px; border-top: 1px solid #29292e; padding-top: 10px; }
+    .act-btn { background: none; border: none; color: #a8a8b3; cursor: pointer; display: flex; align-items: center; gap: 5px; font-size: 0.9rem; }
+    .act-btn.liked { color: #e04444; }
+
+    /* Novel details */
+    .novel-content { font-size: 1.05rem; line-height: 1.6; color: #c4c4cc; margin-top: 10px; white-space: pre-wrap; }
+    .timer { color: #ff9000; font-weight: bold; font-size: 0.9rem; margin-top: 10px; }
+  </style>
+</head>
+<body>
+
+  <header id="main-header">ViralEngine</header>
+
+  <div class="container">
+    
+    <!-- AUTHENTICATION PAGE -->
+    <div id="page-auth" class="page active">
+      <div class="card">
+        <h2 style="margin-bottom: 15px; text-align: center;">Enter Platform Ecosystem</h2>
+        <div id="auth-forms">
+          <input type="text" id="auth-name" placeholder="Full Name (Signup Only)">
+          <input type="email" id="auth-email" placeholder="Email Address">
+          <input type="password" id="auth-password" placeholder="Password">
+          <div id="signup-extras">
+            <input type="text" id="auth-ref" placeholder="Referral Code ID (Optional)">
+            <div style="margin-top:15px; display:flex; justify-content:center;">
+              <div id="turnstile-container"></div>
+            </div>
+          </div>
+          <button class="btn" id="btn-auth-primary" onclick="submitAuth(true)">Create Account (+₦50 Bonus)</button>
+          <button class="btn btn-secondary" id="btn-auth-toggle" onclick="toggleAuthMode()">Switch to Existing Login</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- FEED PAGE -->
+    <div id="page-feed" class="page">
+      <div id="feed-container"></div>
+    </div>
+
+    <!-- WRITTEN CONTENT NOVELS/STORIES -->
+    <div id="page-written" class="page">
+      <div class="card">
+        <h3>Publishing Catalog</h3>
+        <p style="color:#a8a8b3; font-size:0.9rem; margin-top:5px;">Select standard chapters or independent short stories to review and complete tasks.</p>
+      </div>
+      <div id="written-container"></div>
+    </div>
+
+    <!-- PUBLISH FORM -->
+    <div id="page-post" class="page">
+      <div class="card">
+        <h3 style="margin-bottom:15px;">Create Media Post (Costs 50 Points)</h3>
+        <form id="post-form" onsubmit="handlePostSubmit(event)">
+          <select id="post-type" onchange="adjustPostForm()">
+            <option value="VIDEO">Video Reel (Max 30s / 480p Auto-compress)</option>
+            <option value="IMAGE">Visual Image (480p Resolution Auto-limit)</option>
+            <option value="STORY">Fictional Short Story</option>
+            <option value="NOVEL">Novel Fragment Submission</option>
+          </select>
+          <input type="text" id="post-title" placeholder="Catchy Headline Title" required>
+          <textarea id="post-text" rows="5" placeholder="Enter text narrative / documentation here..."></textarea>
+          <div id="media-upload-container" style="margin-top:12px;">
+            <label style="font-size:0.85rem; color:#a8a8b3;">Upload Media File Attachment</label>
+            <input type="file" id="post-file" accept="image/*,video/*">
+          </div>
+          <button type="submit" class="btn">Submit to Verification Audit Queue</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- WALLET DASHBOARD -->
+    <div id="page-wallet" class="page">
+      <div class="card" style="text-align: center; background: linear-gradient(135deg, #1e1e24 0%, #0f0f12 100%); border-color:#04d361;">
+        <p style="color:#a8a8b3; text-transform: uppercase; font-size:0.75rem; letter-spacing:1px;">Active Asset Balance</p>
+        <h1 style="font-size: 2.5rem; color:#04d361; margin: 5px 0;" id="wallet-pts">0 PTS</h1>
+        <p style="color:#e1e1e6; font-weight:bold;" id="wallet-naira">₦0.00 Valued</p>
+      </div>
+
+      <div class="card">
+        <h4 style="margin-bottom: 10px;">Monetization Gate Checklist</h4>
+        <p style="font-size:0.9rem;" id="chk-days">⏳ Platform Age: 0 / 30 Days Active</p>
+        <p style="font-size:0.9rem; margin-top:5px;" id="chk-refs">⏳ Network References: 0 / 5 Milestone Verified (1,000pts Minimum each)</p>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-bottom:12px;">Configure Local Bank Settlement</h3>
+        <input type="text" id="bank-name" placeholder="Bank Name (e.g. Opay, Kuda, GTBank)">
+        <input type="text" id="bank-num" placeholder="10-Digit Account Number">
+        <input type="text" id="bank-user" placeholder="Verified Account Holder Name">
+        <input type="text" id="usdt-addr" placeholder="USDT Destination Node (TRC20 Network Only)">
+        <button class="btn btn-secondary" onclick="saveBankingParameters()">Lock Settlement Channels</button>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-bottom:12px;">Initiate Conversion / Claim</h3>
+        <select id="claim-type">
+          <option value="BANK">Local Nigeria Bank Transfer (50,000pts min)</option>
+          <option value="USDT">Crypto Settlement: USDT-TRC20 (50,000pts min)</option>
+          <option value="GIFTCARD">Digital Global Giftcard Asset (200,000pts min)</option>
+        </select>
+        <input type="number" id="claim-amount" placeholder="Points to Liquidate (e.g. 50000)" value="50000">
+        
+        <div style="margin-top:10px; display:flex; gap:10px;">
+          <button class="btn btn-secondary" style="margin-top:0;" onclick="triggerOtpDispatch()">Get Verification OTP</button>
+          <input type="text" id="claim-otp" placeholder="Enter OTP Token" style="margin-top:0; flex:1;">
+        </div>
+
+        <div style="margin-top:15px; display:flex; justify-content:center;">
+          <div id="wallet-turnstile"></div>
+        </div>
+
+        <button class="btn" onclick="executeLiquidation()">Authorize Liquidation Release</button>
+      </div>
+
+      <div class="card">
+        <h4>Your Network Virality Invite Hyperlink</h4>
+        <input type="text" id="invite-link" readonly style="background:#121214; color:#04d361; text-align:center;">
+      </div>
+    </div>
+
+    <!-- ADMINISTRATIVE GATED COMPLIANCE MODULE -->
+    <div id="page-admin" class="page">
+      <div id="admin-gate-box" class="card">
+        <h3>System Administrative Verification Gate</h3>
+        <input type="password" id="admin-secret" placeholder="Enter System Governance Password">
+        <button class="btn" onclick="authorizeAdminSession()">Establish Session Authorization</button>
+      </div>
+      
+      <div id="admin-workspace" style="display:none;">
+        <h3 style="margin-bottom:15px; color:#ff9000;">Management Node Active</h3>
+        <div class="card">
+          <h4>Submissions Approval Pipeline</h4>
+          <div id="admin-posts-queue" style="margin-top:10px;"></div>
+        </div>
+        <div class="card">
+          <h4>Pending Settlement Distributions</h4>
+          <div id="admin-claims-queue" style="margin-top:10px;"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- NAVIGATION INTERFACES FOOTER -->
+  <nav>
+    <a class="nav-item active" onclick="switchPage('feed')">📺<br>Feed</a>
+    <a class="nav-item" onclick="switchPage('written')">📚<br>Read</a>
+    <a class="nav-item" onclick="switchPage('post')">➕<br>Publish</a>
+    <a class="nav-item" onclick="switchPage('wallet')">💼<br>Wallet</a>
+    <a class="nav-item" onclick="switchPage('admin')">🛡️<br>Admin</a>
+  </nav>
+
+  <script>
+    let token = localStorage.getItem('v_token') || null;
+    let isSignupMode = true;
+    let activeTurnstileId = null;
+    let walletTurnstileId = null;
+    let activeReadingContentId = null;
+
+    window.addEventListener('DOMContentLoaded', () => {
+      // Register PWA Service Worker Infrastructure
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').catch(()=>{});
+      }
+      
+      // Parse potential network referral tracking tags
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('ref')) {
+        localStorage.setItem('v_ref', params.get('ref'));
+        document.getElementById('auth-ref').value = params.get('ref');
+      }
+
+      initGlobalState();
+    });
+
+    function initGlobalState() {
+      if (!token) {
+        switchPage('auth');
+        renderTurnstileWidgets();
+      } else {
+        switchPage('feed');
+        fetchFeedData();
+        fetchDashboardMetrics();
+      }
+    }
+
+    function switchPage(pageId) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      
+      const targetPage = document.getElementById(`page-${pageId}`);
+      if (targetPage) targetPage.classList.add('active');
+      
+      // Highlight navigation element nodes safely
+      const items = document.querySelectorAll('nav .nav-item');
+      if (pageId === 'feed') items[0].classList.add('active');
+      if (pageId === 'written') { items[1].classList.add('active'); fetchWrittenCatalog(); }
+      if (pageId === 'post') items[2].classList.add('active');
+      if (pageId === 'wallet') { items[3].classList.add('active'); fetchDashboardMetrics(); }
+      if (pageId === 'admin') items[4].classList.add('active');
+    }
+
+    function renderTurnstileWidgets() {
+      if (window.turnstile) {
+        if (activeTurnstileId === null && document.getElementById('turnstile-container')) {
+          activeTurnstileId = turnstile.render('#turnstile-container', { sitekey: '1x00000000000000000000AA' }); // Testing mock keys
+        }
+        if (walletTurnstileId === null && document.getElementById('wallet-turnstile')) {
+          walletTurnstileId = turnstile.render('#wallet-turnstile', { sitekey: '1x00000000000000000000AA' });
+        }
+      }
+    }
+
+    function toggleAuthMode() {
+      isSignupMode = !isSignupMode;
+      document.getElementById('auth-name').style.display = isSignupMode ? 'block' : 'none';
+      document.getElementById('signup-extras').style.display = isSignupMode ? 'block' : 'none';
+      document.getElementById('btn-auth-primary').innerText = isSignupMode ? 'Create Account (+₦50 Bonus)' : 'Log Into Ecosystem';
+      document.getElementById('btn-auth-toggle').innerText = isSignupMode ? 'Switch to Existing Login' : 'Need a Free Account? Sign Up';
+    }
+
+    async function submitAuth() {
+      const name = document.getElementById('auth-name').value;
+      const email = document.getElementById('auth-email').value;
+      const password = document.getElementById('auth-password').value;
+      const referralCode = document.getElementById('auth-ref').value || localStorage.getItem('v_ref');
+      const turnstileToken = window.turnstile ? turnstile.getResponse(activeTurnstileId) : "";
+
+      const endpoint = isSignupMode ? '/api/auth/signup' : '/api/auth/login';
+      const bodyPayload = isSignupMode ? { name, email, password, referralCode, turnstileToken } : { email, password };
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bodyPayload)
+      });
+      const data = await res.json();
+      
+      if (data.token) {
+        token = data.token;
+        localStorage.setItem('v_token', token);
+        initGlobalState();
+      } else {
+        alert(data.error || "Authentication structural mismatch.");
+        if(window.turnstile) turnstile.reset(activeTurnstileId);
+      }
+    }
+
+    async function fetchFeedData() {
+      const res = await fetch('/api/posts', { headers: { 'Authorization': `Bearer ${token}` } });
+      const posts = await res.json();
+      const container = document.getElementById('feed-container');
+      container.innerHTML = posts.length === 0 ? `<div class='card'>No active media verified inside feed indexes yet.</div>` : "";
+      
+      posts.forEach(post => {
+        const item = document.createElement('div');
+        item.className = 'card';
+        let mediaTag = "";
+        if (post.mediaUrl) {
+          if (post.type === 'VIDEO') {
+            mediaTag = `<video class="post-media" src="${post.mediaUrl}" controls loop muted playsinline></video>`;
+          } else {
+            mediaTag = `<img class="post-media" src="${post.mediaUrl}" alt="Media Post Asset">`;
+          }
+        }
+        
+        item.innerHTML = `
+          <div class="post-header"><span>👤 ${post.user.name}</span><span>🏷️ ${post.type}</span></div>
+          <div class="post-title">${post.title}</div>
+          <p style="white-space:pre-wrap;">${post.content}</p>
+          ${mediaTag}
+          <div class="post-actions">
+            <button class="act-btn" onclick="executeLike('${post.id}', this)">❤️ Give Like (+Points)</button>
+            <span style="font-size:0.85rem; color:#a8a8b3;">💬 ${post._count.comments} Engagement Logs</span>
+          </div>
+          <div style="margin-top:10px; display:flex; gap:10px;">
+            <input type="text" placeholder="Write comment response node..." id="cmt-in-${post.id}" style="margin-top:0; padding:8px; font-size:0.85rem;">
+            <button class="btn" style="margin-top:0; width:auto; padding:5px 15px;" onclick="submitComment('${post.id}')">Send</button>
+          </div>
+        `;
+        container.appendChild(item);
+      });
+    }
+
+    async function executeLike(postId, btnElement) {
+      const res = await fetch('/api/posts/like', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ postId })
+      });
+      const data = await res.json();
+      if (data.success) {
+        btnElement.classList.add('liked');
+        btnElement.innerText = `❤️ Interacted (+${data.pointsEarned}pts)`;
+        fetchDashboardMetrics();
+      } else {
+        alert(data.error || "Interaction bound failure.");
+      }
+    }
+
+    async function submitComment(postId) {
+      const text = document.getElementById(`cmt-in-${postId}`).value;
+      if(!text) return;
+      const res = await fetch('/api/posts/comment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ postId, text })
+      });
+      if (res.ok) {
+        document.getElementById(`cmt-in-${postId}`).value = "";
+        alert("Comment logging node recorded.");
+        switchPage('feed');
+      }
+    }
+
+    async function fetchWrittenCatalog() {
+      // Mock tracking catalogs simulating text nodes pulled from database
+      const container = document.getElementById('written-container');
+      container.innerHTML = `
+        <div class="card">
+          <div class="post-title">The Shadow of the Savannah (Novel Fragment)</div>
+          <p style="color:#a8a8b3; font-size:0.85rem;">Time Required Matrix: 2 Minutes Compliance Session</p>
+          <button class="btn btn-secondary" onclick="startReadingSession('novel-001', 'NOVEL')">Open Narrative Interface Node</button>
+          <div id="read-box-novel-001" style="display:none; margin-top:15px;">
+            <div class="novel-content">Deep within the red-clay corridors of the ancient woodland, the wind spoke in riddles. Chidi adjusted his leather pack. The tracking markers had been completely erased by the midnight storm, leaving him alone with the echoes of the canopy. Every shadow seemed to stretch deliberately, waiting for the sun to lose its final hold on the western ridge...</div>
+            <p class="timer" id="timer-novel-001">Remaining compliance window: 120s</p>
+            <button class="btn" id="claim-novel-001" disabled onclick="claimReadingReward('novel-001')">Claim Content Verification Points</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="post-title">Pulse of the Mega-City (Short Story Collection)</div>
+          <p style="color:#a8a8b3; font-size:0.85rem;">Time Required Matrix: 3 Minutes Compliance Session</p>
+          <button class="btn btn-secondary" onclick="startReadingSession('story-001', 'STORY')">Open Narrative Interface Node</button>
+          <div id="read-box-story-001" style="display:none; margin-top:15px;">
+            <div class="novel-content">The yellow neon sign of the dynamic market grid flickered against the damp pavement of the commercial district. Amara synchronized her custom interface device. The data packet she held was worth millions if she could deliver it before the security matrix cycled at dawn...</div>
+            <p class="timer" id="timer-story-001">Remaining compliance window: 180s</p>
+            <button class="btn" id="claim-story-001" disabled onclick="claimReadingReward('story-001')">Claim Content Verification Points</button>
+          </div>
+        </div>
+      `;
+    }
+
+    async function startReadingSession(contentId, type) {
+      document.getElementById(`read-box-${contentId}`).style.display = 'block';
+      await fetch('/api/content/read-start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ contentId, type })
+      });
+
+      let secondsLeft = type === 'NOVEL' ? 120 : 180;
+      const interval = setInterval(() => {
+        secondsLeft--;
+        if (secondsLeft <= 0) {
+          clearInterval(interval);
+          document.getElementById(`timer-${contentId}`).innerText = "Reading Compliance Cleared Verification Check ✅";
+          document.getElementById(`claim-${contentId}`).removeAttribute('disabled');
+        } else {
+          document.getElementById(`timer-${contentId}`).innerText = `Remaining compliance window: ${secondsLeft}s`;
+        }
+      }, 1000);
+    }
+
+    async function claimReadingReward(contentId) {
+      const res = await fetch('/api/content/read-claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ contentId })
+      });
+      const data = await res.json();
+      if(data.success) {
+        alert(`Successfully logged points to your active ledger balance (+${data.points} PTS)`);
+        fetchDashboardMetrics();
+        switchPage('written');
+      } else {
+        alert(data.error);
+      }
+    }
+
+    async function handlePostSubmit(e) {
+      e.preventDefault();
+      const formData = new FormData();
+      formData.append('type', document.getElementById('post-type').value);
+      formData.append('title', document.getElementById('post-title').value);
+      formData.append('textContent', document.getElementById('post-text').value);
+      const fileIn = document.getElementById('post-file').files[0];
+      if(fileIn) formData.append('media', fileIn);
+
+      const res = await fetch('/api/posts/create', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` },
+        body: formData
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert(data.message);
+        document.getElementById('post-form').reset();
+        switchPage('feed');
+      } else {
+        alert(data.error);
+      }
+    }
+
+    async function fetchDashboardMetrics() {
+      if(!token) return;
+      const res = await fetch('/api/user/dashboard', { headers: { 'Authorization': `Bearer ${token}` } });
+      const data = await res.json();
+      
+      document.getElementById('wallet-pts').innerText = `${data.points.toLocaleString()} PTS`;
+      document.getElementById('wallet-naira').innerText = `₦${(data.points * 0.10).toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+      
+      document.getElementById('chk-days').innerText = `${data.daysActive >= 30 ? '✅' : '⏳'} Platform Age: ${data.daysActive} / 30 Days Active`;
+      document.getElementById('chk-refs').innerText = `${data.verifiedReferrals >= 5 ? '✅' : '⏳'} Network References: ${data.verifiedReferrals} / 5 Milestone Verified`;
+      
+      document.getElementById('bank-name').value = data.bankName || "";
+      document.getElementById('bank-num').value = data.accountNumber || "";
+      document.getElementById('bank-user').value = data.accountName || "";
+      document.getElementById('usdt-addr').value = data.usdtAddress || "";
+      document.getElementById('invite-link').value = data.referralUrl;
+
+      renderTurnstileWidgets();
+    }
+
+    async function saveBankingParameters() {
+      const bankName = document.getElementById('bank-name').value;
+      const accountNumber = document.getElementById('bank-num').value;
+      const accountName = document.getElementById('bank-user').value;
+      const usdtAddress = document.getElementById('usdt-addr').value;
+
+      const res = await fetch('/api/user/save-bank', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ bankName, accountNumber, accountName, usdtAddress })
+      });
+      if(res.ok) alert("Banking channel vectors updated and locked.");
+    }
+
+    async function triggerOtpDispatch() {
+      const res = await fetch('/api/wallet/request-otp', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if(res.ok) alert("Secure transaction verification token dispatched to profile email context registry.");
+    }
+
+    async function executeLiquidation() {
+      const type = document.getElementById('claim-type').value;
+      const pointsSpent = parseInt(document.getElementById('claim-amount').value);
+      const otpToken = document.getElementById('claim-otp').value;
+      const turnstileToken = window.turnstile ? turnstile.getResponse(walletTurnstileId) : "";
+
+      const res = await fetch('/api/wallet/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ type, pointsSpent, otpToken, turnstileToken })
+      });
+      const data = await res.json();
+      if(data.success) {
+        alert(data.message);
+        fetchDashboardMetrics();
+        if(window.turnstile) turnstile.reset(walletTurnstileId);
+      } else {
+        alert(data.error);
+      }
+    }
+
+    // ADMINISTRATIVE ACCESS BLOCK
+    let adminToken = null;
+    async function authorizeAdminSession() {
+      const password = document.getElementById('admin-secret').value;
+      const res = await fetch('/api/admin/verify-gate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password })
+      });
+      const data = await res.json();
+      if(data.token) {
+        adminToken = data.token;
+        document.getElementById('admin-gate-box').style.display = 'none';
+        document.getElementById('admin-workspace').style.display = 'block';
+        loadAdminData();
+      } else {
+        alert("Rejection sequence executed.");
+      }
+    }
+
+    async function loadAdminData() {
+      // Pull pending media elements
+      const resPosts = await fetch('/api/admin/pending-posts', { headers: { 'Authorization': `Bearer ${token}` } });
+      const posts = await resPosts.json();
+      const pQueue = document.getElementById('admin-posts-queue');
+      pQueue.innerHTML = posts.length === 0 ? "<p>No entries awaiting validation.</p>" : "";
+      posts.forEach(p => {
+        const div = document.createElement('div');
+        div.className = 'card';
+        div.innerHTML = `
+          <h5>[${p.type}] ${p.title}</h5>
+          <p>By ${p.user.name}</p>
+          <button class="btn" style="background:#04d361; margin-bottom:5px;" onclick="processAdminPost('${p.id}', 'APPROVE')">Approve Content</button>
+          <button class="btn" style="background:#e04444;" onclick="processAdminPost('${p.id}', 'REJECT')">Reject Content (Auto-Refund 50pts)</button>
+        `;
+        pQueue.appendChild(div);
+      });
+
+      // Pull pending claims elements
+      const resClaims = await fetch('/api/admin/pending-claims', { headers: { 'Authorization': `Bearer ${token}` } });
+      const claims = await resClaims.json();
+      const cQueue = document.getElementById('admin-claims-queue');
+      cQueue.innerHTML = claims.length === 0 ? "<p>No payments awaiting liquidation approval.</p>" : "";
+      claims.forEach(c => {
+        const div = document.createElement('div');
+        div.className = 'card';
+        div.innerHTML = `
+          <h5>User: ${c.user.name} (${c.user.email})</h5>
+          <p>Requested: ${c.pointsSpent.toLocaleString()} PTS -> ₦${c.amountNaira.toLocaleString()}</p>
+          <p>Dest Data: <code>${c.details}</code></p>
+          <button class="btn" style="background:#04d361; margin-bottom:5px;" onclick="processAdminClaim('${c.id}', 'PAID')">Mark as Paid / Dispatched</button>
+          <button class="btn" style="background:#e04444;" onclick="processAdminClaim('${c.id}', 'REJECTED')">Reject Claim (Refund Points)</button>
+        `;
+        cQueue.appendChild(div);
+      });
+    }
+
+    async function processAdminPost(postId, action) {
+      await fetch('/api/admin/action-post', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ postId, action })
+      });
+      loadAdminData();
+    }
+
+    async function processAdminClaim(claimId, action) {
+      await fetch('/api/admin/action-claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ claimId, action })
+      });
+      loadAdminData();
+    }
+  </script>
+</body>
+</html>
